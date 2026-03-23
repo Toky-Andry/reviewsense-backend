@@ -1,0 +1,155 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum Source {
+  AMAZON
+  TRUSTPILOT
+  GOOGLE
+  SHOPIFY
+}
+
+enum AnalysisStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum NotificationType {
+  NEGATIVE_SPIKE
+  SCORE_DROP
+  MILESTONE
+  WEEKLY_REPORT
+  SCORE_IMPROVEMENT
+}
+
+enum AlertType {
+  NEGATIVE_SPIKE
+  SCORE_DROP
+  REVIEW_MILESTONE
+}
+
+enum ReportStatus {
+  SUCCESS
+  EXPIRED
+  PENDING
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  password      String
+  company       String?
+  timezone      String         @default("UTC")
+  language      String         @default("en")
+  plan          Plan           @default(FREE)
+  avatar        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  analyses      Analysis[]
+  notifications Notification[]
+  alertRules    AlertRule[]
+
+  @@map("users")
+}
+
+model Analysis {
+  id            String         @id @default(cuid())
+  userId        String
+  storeUrl      String
+  storeName     String
+  source        Source
+  status        AnalysisStatus @default(PROCESSING)
+  score         Float?
+  trend         Float?
+  totalReviews  Int            @default(0)
+  positiveCount Int            @default(0)
+  negativeCount Int            @default(0)
+  neutralCount  Int            @default(0)
+  aiSummary     String?
+  strengths     String[]
+  problems      String[]
+  actions       String[]
+  keywords      String[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews       Review[]
+  reports       Report[]
+
+  @@map("analyses")
+}
+
+model Review {
+  id         String    @id @default(cuid())
+  analysisId String
+  author     String
+  content    String
+  rating     Float
+  sentiment  Sentiment
+  date       DateTime
+  createdAt  DateTime  @default(now())
+  analysis   Analysis  @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  analysisId  String
+  title       String
+  period      String
+  scoreChange Float?
+  status      ReportStatus @default(PENDING)
+  pdfUrl      String?
+  createdAt   DateTime     @default(now())
+  analysis    Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model AlertRule {
+  id        String    @id @default(cuid())
+  userId    String
+  name      String
+  type      AlertType
+  threshold Float
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("alert_rules")
+}
